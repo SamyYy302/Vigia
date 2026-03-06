@@ -1,0 +1,2785 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIGIA - Sistema de Vigilancia Inteligente IoT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ===== VARIABLES & RESET ===== */
+        :root {
+            --bg-primary: #050a14;
+            --bg-secondary: #080f1e;
+            --bg-card: rgba(255, 255, 255, 0.03);
+            --accent: #00d2ff;
+            --accent-2: #3a7bd5;
+            --accent-glow: rgba(0, 210, 255, 0.15);
+            --success: #00e676;
+            --warning: #ffca28;
+            --danger: #ff5252;
+            --text-primary: #ffffff;
+            --text-secondary: #a0aec0;
+            --text-muted: #4a5568;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-accent: rgba(0, 210, 255, 0.25);
+            --sidebar-width: 280px;
+            --header-height: 70px;
+            --radius-sm: 12px;
+            --radius-md: 20px;
+            --radius-lg: 32px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ===== BACKGROUND ANIMATED ===== */
+        .bg-animated {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+
+        .bg-animated::before {
+            content: '';
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(0,210,255,0.06) 0%, transparent 70%);
+            top: -200px;
+            right: -100px;
+            animation: pulse-bg 8s ease-in-out infinite;
+        }
+
+        .bg-animated::after {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(58,123,213,0.05) 0%, transparent 70%);
+            bottom: -150px;
+            left: -100px;
+            animation: pulse-bg 10s ease-in-out infinite reverse;
+        }
+
+        @keyframes pulse-bg {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* ===== LAYOUT ===== */
+        .app-layout {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: rgba(5, 10, 20, 0.95);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transition: var(--transition);
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-track { background: transparent; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--border-accent); border-radius: 4px; }
+
+        .sidebar-logo {
+            padding: 28px 24px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .sidebar-logo img {
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 8px var(--accent));
+        }
+
+        .sidebar-logo-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-logo-text .brand {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 2px;
+        }
+
+        .sidebar-logo-text .tagline {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 2px;
+        }
+
+        /* Status indicator */
+        .status-badge {
+            margin: 16px 24px;
+            padding: 10px 16px;
+            background: rgba(0, 230, 118, 0.08);
+            border: 1px solid rgba(0, 230, 118, 0.2);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: blink 2s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--success); }
+            50% { opacity: 0.4; box-shadow: none; }
+        }
+
+        .status-text { font-size: 0.75rem; color: var(--success); font-weight: 600; }
+
+        /* Navigation */
+        .nav-section {
+            padding: 8px 16px;
+            margin-top: 8px;
+        }
+
+        .nav-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            padding: 8px 8px 6px;
+            font-weight: 600;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+            border: 1px solid transparent;
+            margin-bottom: 2px;
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .nav-item:hover {
+            background: var(--accent-glow);
+            border-color: var(--border-accent);
+            color: var(--accent);
+            transform: translateX(4px);
+        }
+
+        .nav-item.active {
+            background: rgba(0, 210, 255, 0.1);
+            border-color: var(--border-accent);
+            color: var(--accent);
+        }
+
+        .nav-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .nav-item.active .nav-icon,
+        .nav-item:hover .nav-icon {
+            background: var(--accent-glow);
+        }
+
+        /* Sidebar footer */
+        .sidebar-footer {
+            margin-top: auto;
+            padding: 20px 24px;
+            border-top: 1px solid var(--border);
+        }
+
+        .sidebar-footer p {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== TOP BAR ===== */
+        .topbar {
+            position: sticky;
+            top: 0;
+            height: var(--header-height);
+            background: rgba(5, 10, 20, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+            z-index: 50;
+        }
+
+        .topbar-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .topbar-chip {
+            padding: 6px 14px;
+            background: var(--accent-glow);
+            border: 1px solid var(--border-accent);
+            border-radius: 50px;
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* Hamburger for mobile */
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .hamburger span {
+            width: 22px;
+            height: 2px;
+            background: var(--text-secondary);
+            border-radius: 2px;
+            transition: var(--transition);
+        }
+
+        /* ===== PAGE SECTIONS ===== */
+        .page {
+            display: none;
+            padding: 40px 32px;
+            animation: fadeInUp 0.4s ease-out;
+        }
+
+        .page.active { display: block; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== GLASS CARD ===== */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 40px;
+            transition: var(--transition);
+        }
+
+        .glass-card:hover {
+            border-color: var(--border-accent);
+            box-shadow: 0 0 40px rgba(0, 210, 255, 0.05);
+        }
+
+        /* ===== PAGE HEADER ===== */
+        .page-header {
+            margin-bottom: 40px;
+        }
+
+        .page-header .eyebrow {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .page-header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: clamp(2rem, 4vw, 3.5rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #ffffff 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.1;
+            margin-bottom: 16px;
+        }
+
+        .page-header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 600px;
+            line-height: 1.7;
+        }
+
+        /* ===== GRID LAYOUTS ===== */
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+        .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+
+        /* ===== STAT CARDS ===== */
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-2));
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            border-color: var(--border-accent);
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-card:hover::before { opacity: 1; }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-glow);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            margin-bottom: 16px;
+        }
+
+        .stat-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-trend {
+            margin-top: 12px;
+            font-size: 0.8rem;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* ===== HERO SECTION (HOME) ===== */
+        .hero-section {
+            min-height: 70vh;
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(5,10,20,0.5), rgba(5,10,20,0.5)), url('imagenes/fondo.3.jpg');
+            background-size: cover;
+            background-position: center;
+            border-radius: var(--radius-lg);
+            z-index: 0;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            padding: 80px;
+            max-width: 700px;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: rgba(0, 210, 255, 0.1);
+            border: 1px solid var(--border-accent);
+            border-radius: 50px;
+            font-size: 0.8rem;
+            color: var(--accent);
+            font-weight: 600;
+            letter-spacing: 1px;
+            margin-bottom: 28px;
+            text-transform: uppercase;
+        }
+
+        .hero-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: clamp(3rem, 7vw, 6rem);
+            font-weight: 900;
+            line-height: 0.95;
+            margin-bottom: 24px;
+        }
+
+        .hero-title .line1 {
+            display: block;
+            color: var(--text-primary);
+        }
+
+        .hero-title .line2 {
+            display: block;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-desc {
+            font-size: 1.15rem;
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-bottom: 40px;
+            max-width: 500px;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(0, 210, 255, 0.35);
+        }
+
+        .btn-secondary {
+            padding: 14px 32px;
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: var(--transition);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        /* ===== FEATURE CARDS ===== */
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 32px;
+            transition: var(--transition);
+            cursor: pointer;
+            text-decoration: none;
+            display: block;
+            color: inherit;
+        }
+
+        .feature-card:hover {
+            border-color: var(--border-accent);
+            background: rgba(0, 210, 255, 0.03);
+            transform: translateY(-6px);
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+        }
+
+        .feature-card .card-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--accent-glow);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            margin-bottom: 20px;
+            transition: var(--transition);
+        }
+
+        .feature-card:hover .card-icon {
+            background: rgba(0, 210, 255, 0.2);
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        .feature-card h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+
+        .feature-card p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .feature-card .card-arrow {
+            margin-top: 20px;
+            color: var(--accent);
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            opacity: 0;
+            transform: translateX(-8px);
+            transition: var(--transition);
+        }
+
+        .feature-card:hover .card-arrow {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* ===== SENSOR CARDS ===== */
+        .sensor-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sensor-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-2));
+            transform: scaleX(0);
+            transition: var(--transition);
+        }
+
+        .sensor-card:hover { border-color: var(--border-accent); }
+        .sensor-card:hover::after { transform: scaleX(1); }
+
+        .sensor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .sensor-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .sensor-status {
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .sensor-status.online {
+            background: rgba(0, 230, 118, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(0, 230, 118, 0.2);
+        }
+
+        .sensor-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .sensor-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* ===== CHART CONTAINERS ===== */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+
+        .chart-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .chart-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        /* ===== CODE BLOCK ===== */
+        .code-block {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 28px;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .code-block::before {
+            content: 'ESP32 Firmware';
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .code-block pre {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            line-height: 1.7;
+            color: #e2e8f0;
+        }
+
+        .code-block .kw { color: #c792ea; }
+        .code-block .fn { color: #82aaff; }
+        .code-block .str { color: #c3e88d; }
+        .code-block .num { color: #f78c6c; }
+        .code-block .cmt { color: #546e7a; font-style: italic; }
+        .code-block .type { color: var(--accent); }
+
+        /* ===== DB TABLE ===== */
+        .db-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+        }
+
+        .db-table th {
+            text-align: left;
+            padding: 12px 16px;
+            background: rgba(0, 210, 255, 0.08);
+            color: var(--accent);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid var(--border-accent);
+        }
+
+        .db-table td {
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border);
+            transition: var(--transition);
+        }
+
+        .db-table tr:hover td {
+            background: rgba(0, 210, 255, 0.03);
+            color: var(--text-primary);
+        }
+
+        .db-badge {
+            padding: 3px 10px;
+            border-radius: 50px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .db-badge.active {
+            background: rgba(0, 230, 118, 0.1);
+            color: var(--success);
+        }
+
+        .db-badge.alert {
+            background: rgba(255, 82, 82, 0.1);
+            color: var(--danger);
+        }
+
+        /* ===== AUTHOR CARDS ===== */
+        .author-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 40px 32px;
+            text-align: center;
+            transition: var(--transition);
+        }
+
+        .author-card:hover {
+            border-color: var(--border-accent);
+            transform: translateY(-6px);
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+        }
+
+        .author-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid var(--border-accent);
+            margin-bottom: 20px;
+            filter: grayscale(20%);
+            transition: var(--transition);
+        }
+
+        .author-card:hover .author-avatar {
+            border-color: var(--accent);
+            filter: grayscale(0%);
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.3);
+        }
+
+        .author-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .author-role {
+            display: inline-block;
+            padding: 4px 14px;
+            background: var(--accent-glow);
+            border: 1px solid var(--border-accent);
+            border-radius: 50px;
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .author-desc {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* ===== COLOR PALETTE ===== */
+        .color-swatch {
+            height: 120px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: flex-end;
+            padding: 16px;
+            border: 1px solid var(--border);
+            transition: var(--transition);
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.03);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+        }
+
+        .color-label {
+            background: rgba(0,0,0,0.5);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: white;
+        }
+
+        /* ===== NETWORK DIAGRAM ===== */
+        .network-node {
+            background: var(--bg-card);
+            border: 1px solid var(--border-accent);
+            border-radius: var(--radius-md);
+            padding: 20px 24px;
+            text-align: center;
+            transition: var(--transition);
+        }
+
+        .network-node:hover {
+            background: var(--accent-glow);
+            transform: scale(1.03);
+        }
+
+        .network-node .node-icon { font-size: 2rem; margin-bottom: 8px; }
+        .network-node .node-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .network-node .node-info {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .network-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            font-size: 1.5rem;
+        }
+
+        /* ===== TIMELINE ===== */
+        .timeline {
+            position: relative;
+            padding-left: 32px;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--accent), transparent);
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 32px;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -28px;
+            top: 4px;
+            width: 12px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .timeline-item h4 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .timeline-item p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .timeline-date {
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ===== LOGO DISPLAY ===== */
+        .logo-showcase {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 60px;
+            background: radial-gradient(circle at center, rgba(0,210,255,0.08) 0%, transparent 70%);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+        }
+
+        .logo-showcase img {
+            max-width: 200px;
+            filter: drop-shadow(0 0 30px rgba(0, 210, 255, 0.4));
+            animation: float 4s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-12px); }
+        }
+
+        /* ===== DIVIDER ===== */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border-accent), transparent);
+            margin: 40px 0;
+        }
+
+        /* ===== SECTION TITLE ===== */
+        .section-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .section-subtitle {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 28px;
+        }
+
+        /* ===== TECH BADGE ===== */
+        .tech-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin: 4px;
+            transition: var(--transition);
+        }
+
+        .tech-badge:hover {
+            border-color: var(--border-accent);
+            color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        /* ===== PROGRESS BAR ===== */
+        .progress-bar-wrap {
+            margin-bottom: 20px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .progress-label span:first-child { color: var(--text-secondary); }
+        .progress-label span:last-child { color: var(--accent); font-weight: 600; }
+
+        .progress-track {
+            height: 6px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent-2));
+            border-radius: 3px;
+            transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ===== OVERLAY for mobile ===== */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 99;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1024px) {
+            .grid-3 { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            :root { --sidebar-width: 280px; }
+
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .sidebar-overlay.visible { display: block; }
+
+            .main-content { margin-left: 0; }
+
+            .hamburger { display: flex; }
+
+            .page { padding: 24px 20px; }
+
+            .hero-content { padding: 40px 30px; }
+
+            .hero-title { font-size: 3rem; }
+
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+
+            .glass-card { padding: 24px; }
+
+            .topbar { padding: 0 20px; }
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--border-accent); }
+
+        /* ===== PULSE ANIMATION ===== */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* ===== SHIMMER ===== */
+        .shimmer {
+            background: linear-gradient(90deg, transparent 0%, rgba(0,210,255,0.05) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-animated"></div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-layout">
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <img src="imagenes/miau logo.png" alt="VIGIA Logo">
+            <div class="sidebar-logo-text">
+                <span class="brand">VIGIA</span>
+                <span class="tagline">Sistema IoT Inteligente</span>
+            </div>
+        </div>
+
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            <span class="status-text">Sistema Activo</span>
+        </div>
+
+        <nav class="nav-section">
+            <div class="nav-label">Principal</div>
+            <a class="nav-item active" onclick="showPage('home', this)">
+                <div class="nav-icon">🏠</div>
+                <span>Inicio</span>
+            </a>
+            <a class="nav-item" onclick="showPage('contenidos', this)">
+                <div class="nav-icon">📋</div>
+                <span>Contenidos</span>
+            </a>
+        </nav>
+
+        <nav class="nav-section">
+            <div class="nav-label">Hardware</div>
+            <a class="nav-item" onclick="showPage('sensores', this)">
+                <div class="nav-icon">📡</div>
+                <span>Sensores</span>
+            </a>
+            <a class="nav-item" onclick="showPage('circuito', this)">
+                <div class="nav-icon">⚡</div>
+                <span>Circuito</span>
+            </a>
+            <a class="nav-item" onclick="showPage('esp32', this)">
+                <div class="nav-icon">💻</div>
+                <span>Programa ESP32</span>
+            </a>
+        </nav>
+
+        <nav class="nav-section">
+            <div class="nav-label">Software & Datos</div>
+            <a class="nav-item" onclick="showPage('basedatos', this)">
+                <div class="nav-icon">🗄️</div>
+                <span>Base de Datos</span>
+            </a>
+            <a class="nav-item" onclick="showPage('graficos', this)">
+                <div class="nav-icon">📊</div>
+                <span>Gráficos</span>
+            </a>
+            <a class="nav-item" onclick="showPage('servidorlan', this)">
+                <div class="nav-icon">🏠</div>
+                <span>Servidor LAN</span>
+            </a>
+            <a class="nav-item" onclick="showPage('servidorwan', this)">
+                <div class="nav-icon">🌐</div>
+                <span>Servidor WAN</span>
+            </a>
+        </nav>
+
+        <nav class="nav-section">
+            <div class="nav-label">Prototipo & IA</div>
+            <a class="nav-item" onclick="showPage('prototipo3d', this)">
+                <div class="nav-icon">🎨</div>
+                <span>Prototipo 3D</span>
+            </a>
+            <a class="nav-item" onclick="showPage('prototiporeal', this)">
+                <div class="nav-icon">🛠️</div>
+                <span>Prototipo Real</span>
+            </a>
+            <a class="nav-item" onclick="showPage('digitaltwin', this)">
+                <div class="nav-icon">🔮</div>
+                <span>Digital Twin</span>
+            </a>
+            <a class="nav-item" onclick="showPage('proyecto', this)">
+                <div class="nav-icon">🤖</div>
+                <span>Visión del Proyecto</span>
+            </a>
+        </nav>
+
+        <nav class="nav-section">
+            <div class="nav-label">Identidad</div>
+            <a class="nav-item" onclick="showPage('logo', this)">
+                <div class="nav-icon">🏷️</div>
+                <span>Logo</span>
+            </a>
+            <a class="nav-item" onclick="showPage('lema', this)">
+                <div class="nav-icon">💬</div>
+                <span>Lema</span>
+            </a>
+            <a class="nav-item" onclick="showPage('colores', this)">
+                <div class="nav-icon">🎨</div>
+                <span>Colores</span>
+            </a>
+        </nav>
+
+        <nav class="nav-section">
+            <div class="nav-label">Equipo</div>
+            <a class="nav-item" onclick="showPage('autores', this)">
+                <div class="nav-icon">👥</div>
+                <span>Autores</span>
+            </a>
+            <a class="nav-item" onclick="showPage('evidencias', this)">
+                <div class="nav-icon">📸</div>
+                <span>Evidencias</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <p>VIGIA &copy; 2026 &mdash; IoT Intelligence</p>
+        </div>
+    </aside>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <div class="main-content">
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <div class="hamburger" id="hamburger" onclick="toggleSidebar()">
+                    <span></span><span></span><span></span>
+                </div>
+                <span class="topbar-title" id="topbarTitle">Inicio</span>
+            </div>
+            <div class="topbar-right">
+                <span class="topbar-chip">v2.0 Mejorado</span>
+                <span class="topbar-chip" style="background:rgba(0,230,118,0.08);border-color:rgba(0,230,118,0.2);color:var(--success);">ESP32 Online</span>
+            </div>
+        </header>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: HOME -->
+        <!-- ============================================================ -->
+        <section class="page active" id="page-home">
+            <div class="hero-section">
+                <div class="hero-bg"></div>
+                <div class="hero-content">
+                    <div class="hero-badge">
+                        <span class="status-dot" style="width:6px;height:6px;"></span>
+                        Sistema Activo &mdash; IoT Intelligence
+                    </div>
+                    <h1 class="hero-title">
+                        <span class="line1">Sistema</span>
+                        <span class="line2">VIGIA</span>
+                    </h1>
+                    <p class="hero-desc">
+                        Ecosistema de vigilancia inteligente basado en IoT. Una fusión de ingeniería, datos en tiempo real y visión artificial diseñada para proteger y evolucionar nuestro entorno.
+                    </p>
+                    <div class="hero-actions">
+                        <a class="btn-primary" onclick="showPage('contenidos', document.querySelector('[onclick*=contenidos]'))">
+                            Explorar Proyecto &#8594;
+                        </a>
+                        <a class="btn-secondary" onclick="showPage('graficos', document.querySelector('[onclick*=graficos]'))">
+                            Ver Datos en Vivo
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top: 40px;">
+                <div class="grid-auto" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                    <div class="stat-card">
+                        <div class="stat-icon">📡</div>
+                        <div class="stat-value">3</div>
+                        <div class="stat-label">Sensores Activos</div>
+                        <div class="stat-trend">&#9650; 100% Operativos</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⚡</div>
+                        <div class="stat-value">115k</div>
+                        <div class="stat-label">Baudios ESP32</div>
+                        <div class="stat-trend">&#9650; Comunicación Estable</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🌐</div>
+                        <div class="stat-value">24/7</div>
+                        <div class="stat-label">Monitoreo</div>
+                        <div class="stat-trend">&#9650; Uptime 99.9%</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🔮</div>
+                        <div class="stat-value">1:1</div>
+                        <div class="stat-label">Digital Twin</div>
+                        <div class="stat-trend">&#9650; Sincronizado</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: CONTENIDOS -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-contenidos">
+            <div class="page-header">
+                <div class="eyebrow">Sistema Inteligente</div>
+                <h1>Proyecto VIGIA</h1>
+                <p>Explora todos los módulos del ecosistema de vigilancia inteligente. Cada sección documenta un componente crítico del sistema.</p>
+            </div>
+
+            <div class="section-title">Módulos Principales</div>
+            <div class="section-subtitle">Arquitectura IoT, IA y Digital Twin</div>
+            <div class="grid-3" style="margin-bottom:32px;">
+                <a class="feature-card" onclick="showPage('sensores', document.querySelector('[onclick*=sensores]'))">
+                    <div class="card-icon"><img src="imagenes/iot.png" alt="IoT" style="width:32px;height:32px;object-fit:contain;"></div>
+                    <h3>IoT Architecture</h3>
+                    <p>The Symphony of Connected Things. Red de sensores inteligentes para captura de datos en tiempo real.</p>
+                    <div class="card-arrow">Ver módulo &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('proyecto', document.querySelector('[onclick*=proyecto]'))">
+                    <div class="card-icon"><img src="imagenes/ai.png" alt="IA" style="width:32px;height:32px;object-fit:contain;"></div>
+                    <h3>Artificial Intelligence</h3>
+                    <p>The Dawn of Synthetic Intellect. Algoritmos de IA para interpretación y toma de decisiones autónoma.</p>
+                    <div class="card-arrow">Ver módulo &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('digitaltwin', document.querySelector('[onclick*=digitaltwin]'))">
+                    <div class="card-icon"><img src="imagenes/digital_twin.png" alt="Digital Twin" style="width:32px;height:32px;object-fit:contain;"></div>
+                    <h3>Mirror Worlds</h3>
+                    <p>Digital Twin Real-Time Simulation. Réplica digital del entorno físico para predicción y optimización.</p>
+                    <div class="card-arrow">Ver módulo &#8594;</div>
+                </a>
+            </div>
+
+            <div class="section-title">Todos los Módulos</div>
+            <div class="section-subtitle">Documentación completa del sistema</div>
+            <div class="grid-auto">
+                <a class="feature-card" onclick="showPage('circuito', document.querySelector('[onclick*=circuito]'))">
+                    <div class="card-icon">⚡</div>
+                    <h3>Circuito</h3>
+                    <p>Diseño esquemático y hardware físico que impulsa la detección.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('esp32', document.querySelector('[onclick*=esp32]'))">
+                    <div class="card-icon">💻</div>
+                    <h3>Programa ESP32</h3>
+                    <p>El cerebro detrás de cada bit transmitido. Optimización de firmware.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('basedatos', document.querySelector('[onclick*=basedatos]'))">
+                    <div class="card-icon">🗄️</div>
+                    <h3>Base de Datos</h3>
+                    <p>Almacenamiento crítico para la persistencia e histórico del sistema VIGIA.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('graficos', document.querySelector('[onclick*=graficos]'))">
+                    <div class="card-icon">📊</div>
+                    <h3>Gráficos</h3>
+                    <p>Visualización analítica de datos en tiempo real para la toma de decisiones.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('servidorlan', document.querySelector('[onclick*=servidorlan]'))">
+                    <div class="card-icon">🏠</div>
+                    <h3>Servidor LAN</h3>
+                    <p>Infraestructura interna para la monitorización de red local.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('servidorwan', document.querySelector('[onclick*=servidorwan]'))">
+                    <div class="card-icon">🌐</div>
+                    <h3>Servidor WAN</h3>
+                    <p>Expansión global. Acceso a VIGIA desde cualquier punto del planeta.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('prototipo3d', document.querySelector('[onclick*=prototipo3d]'))">
+                    <div class="card-icon">🎨</div>
+                    <h3>Prototipo 3D</h3>
+                    <p>El diseño estético y volumétrico modelado digitalmente.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('prototiporeal', document.querySelector('[onclick*=prototiporeal]'))">
+                    <div class="card-icon">🛠️</div>
+                    <h3>Prototipo Real</h3>
+                    <p>La materialización de la ingeniería VIGIA en un dispositivo físico.</p>
+                    <div class="card-arrow">Explorar &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('autores', document.querySelector('[onclick*=autores]'))">
+                    <div class="card-icon">✨</div>
+                    <h3>Autores</h3>
+                    <p>El equipo visionario: Samuel Marroquín, Joselyn Vásquez & Duban Vargas.</p>
+                    <div class="card-arrow">Conocer equipo &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('evidencias', document.querySelector('[onclick*=evidencias]'))">
+                    <div class="card-icon">📸</div>
+                    <h3>Evidencias</h3>
+                    <p>Registro documental del proceso creativo y los logros técnicos.</p>
+                    <div class="card-arrow">Ver evidencias &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('logo', document.querySelector('[onclick*=logo]'))">
+                    <div class="card-icon">🏷️</div>
+                    <h3>Logo</h3>
+                    <p>Representación visual de la vigilancia inteligente y el cuidado moderno.</p>
+                    <div class="card-arrow">Ver identidad &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('lema', document.querySelector('[onclick*=lema]'))">
+                    <div class="card-icon">💬</div>
+                    <h3>Lema</h3>
+                    <p>La filosofía que guía cada línea de código y cada conexión.</p>
+                    <div class="card-arrow">Ver lema &#8594;</div>
+                </a>
+                <a class="feature-card" onclick="showPage('colores', document.querySelector('[onclick*=colores]'))">
+                    <div class="card-icon">🎨</div>
+                    <h3>Colores</h3>
+                    <p>Psicología y branding corporativo: Amarillo y Blanco.</p>
+                    <div class="card-arrow">Ver paleta &#8594;</div>
+                </a>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: SENSORES -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-sensores">
+            <div class="page-header">
+                <div class="eyebrow">IoT Architecture</div>
+                <h1>Sensores e Inteligencia</h1>
+                <p>VIGIA utiliza una red de sensores estratégicamente ubicados para capturar datos precisos del entorno en tiempo real.</p>
+            </div>
+
+            <div class="grid-3" style="margin-bottom:40px;">
+                <div class="sensor-card">
+                    <div class="sensor-header">
+                        <span class="sensor-name">Sensor PIR</span>
+                        <span class="sensor-status online">Online</span>
+                    </div>
+                    <div class="sensor-value">HIGH</div>
+                    <div class="sensor-desc">Detecta movimiento infrarrojo para identificar presencia humana con alta fidelidad. Rango: 7 metros, 120°.</div>
+                    <div class="divider" style="margin:16px 0;"></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <span class="tech-badge">PIR HC-SR501</span>
+                        <span class="tech-badge">5V DC</span>
+                        <span class="tech-badge">GPIO Pin</span>
+                    </div>
+                </div>
+                <div class="sensor-card">
+                    <div class="sensor-header">
+                        <span class="sensor-name">Ultrasonido</span>
+                        <span class="sensor-status online">Online</span>
+                    </div>
+                    <div class="sensor-value">42 cm</div>
+                    <div class="sensor-desc">Mide distancias críticas para detección de obstáculos y mapeo espacial. Precisión: ±3mm.</div>
+                    <div class="divider" style="margin:16px 0;"></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <span class="tech-badge">HC-SR04</span>
+                        <span class="tech-badge">Trigger/Echo</span>
+                        <span class="tech-badge">2-400 cm</span>
+                    </div>
+                </div>
+                <div class="sensor-card">
+                    <div class="sensor-header">
+                        <span class="sensor-name">Módulo Cámara</span>
+                        <span class="sensor-status online">Online</span>
+                    </div>
+                    <div class="sensor-value">1080p</div>
+                    <div class="sensor-desc">Captura imágenes procesadas por algoritmos de IA para detección de intrusos y reconocimiento.</div>
+                    <div class="divider" style="margin:16px 0;"></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <span class="tech-badge">OV2640</span>
+                        <span class="tech-badge">WiFi Stream</span>
+                        <span class="tech-badge">AI Vision</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="section-title">Arquitectura IoT &mdash; Flujo de Datos</div>
+                <div class="section-subtitle">Desde el sensor hasta la nube</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;align-items:center;margin-top:24px;">
+                    <div class="network-node">
+                        <div class="node-icon">📡</div>
+                        <div class="node-name">Sensores</div>
+                        <div class="node-info">PIR / HC-SR04</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">💻</div>
+                        <div class="node-name">ESP32</div>
+                        <div class="node-info">115200 baud</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">📶</div>
+                        <div class="node-name">WiFi/MQTT</div>
+                        <div class="node-info">Protocolo IoT</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">🗄️</div>
+                        <div class="node-name">Servidor</div>
+                        <div class="node-info">LAN / WAN</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">🔮</div>
+                        <div class="node-name">Digital Twin</div>
+                        <div class="node-info">Tiempo Real</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: CIRCUITO -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-circuito">
+            <div class="page-header">
+                <div class="eyebrow">Hardware</div>
+                <h1>Arquitectura del Circuito</h1>
+                <p>El sistema VIGIA integra componentes de alta precisión para el monitoreo y respuesta en tiempo real.</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="section-title">Componentes del Sistema</div>
+                    <div class="section-subtitle">Hardware VIGIA</div>
+                    <div style="display:flex;flex-direction:column;gap:16px;margin-top:8px;">
+                        <div style="display:flex;align-items:flex-start;gap:16px;padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <div style="width:40px;height:40px;background:var(--accent-glow);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">💻</div>
+                            <div>
+                                <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Microcontrolador ESP32</div>
+                                <div style="font-size:0.85rem;color:var(--text-secondary);">Núcleo del sistema, gestiona comunicaciones WiFi y procesamiento de señales. Dual-core 240MHz, 520KB SRAM.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:flex-start;gap:16px;padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <div style="width:40px;height:40px;background:var(--accent-glow);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">📡</div>
+                            <div>
+                                <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Sensores de Monitoreo</div>
+                                <div style="font-size:0.85rem;color:var(--text-secondary);">Lectores analógicos y digitales para detección de presencia y variables ambientales en tiempo real.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:flex-start;gap:16px;padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <div style="width:40px;height:40px;background:var(--accent-glow);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">🔌</div>
+                            <div>
+                                <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Módulo de Alimentación</div>
+                                <div style="font-size:0.85rem;color:var(--text-secondary);">Regulación de voltaje eficiente 3.3V/5V para garantizar la estabilidad operativa del sistema.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:flex-start;gap:16px;padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <div style="width:40px;height:40px;background:var(--accent-glow);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">🔗</div>
+                            <div>
+                                <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Comunicación Serial</div>
+                                <div style="font-size:0.85rem;color:var(--text-secondary);">Integración COM9 para flujo de datos hacia la interfaz de usuario. Protocolo UART 115200 bps.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card">
+                    <div class="section-title">Especificaciones Técnicas</div>
+                    <div class="section-subtitle">Parámetros del ESP32</div>
+                    <div style="margin-top:16px;">
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Frecuencia CPU</span><span>240 MHz</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:95%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Uso de RAM</span><span>68%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:68%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Señal WiFi</span><span>87%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:87%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Estabilidad del Sistema</span><span>99.9%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:99%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Eficiencia Energética</span><span>82%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:82%;"></div></div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        <span class="tech-badge">ESP32-WROOM-32</span>
+                        <span class="tech-badge">WiFi 802.11 b/g/n</span>
+                        <span class="tech-badge">Bluetooth 4.2</span>
+                        <span class="tech-badge">GPIO x36</span>
+                        <span class="tech-badge">ADC 12-bit</span>
+                        <span class="tech-badge">3.3V Logic</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: ESP32 -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-esp32">
+            <div class="page-header">
+                <div class="eyebrow">Firmware</div>
+                <h1>Programa ESP32</h1>
+                <p>El código fuente de VIGIA está optimizado para baja latencia y alta confiabilidad en la transmisión de datos IoT.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div class="section-title">Lógica de Control ESP32</div>
+                <div class="section-subtitle">Firmware VIGIA v2.0 &mdash; Optimizado para IoT</div>
+                <div class="code-block">
+                    <pre><span class="cmt">// VIGIA IoT System - ESP32 Firmware v2.0</span>
+<span class="cmt">// Sistema de Vigilancia Inteligente</span>
+
+<span class="kw">#include</span> <span class="str">&lt;WiFi.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;PubSubClient.h&gt;</span>
+<span class="kw">#include</span> <span class="str">&lt;ArduinoJson.h&gt;</span>
+
+<span class="kw">const char*</span> ssid     = <span class="str">"VIGIA_Network"</span>;
+<span class="kw">const char*</span> password = <span class="str">"***********"</span>;
+<span class="kw">const char*</span> mqtt_server = <span class="str">"192.168.1.100"</span>;
+
+<span class="kw">#define</span> SENSOR_PIR     <span class="num">14</span>
+<span class="kw">#define</span> TRIG_PIN       <span class="num">12</span>
+<span class="kw">#define</span> ECHO_PIN       <span class="num">13</span>
+<span class="kw">#define</span> LED_STATUS     <span class="num">2</span>
+
+WiFiClient espClient;
+PubSubClient client(espClient);
+
+<span class="type">void</span> <span class="fn">setup</span>() {
+  Serial.<span class="fn">begin</span>(<span class="num">115200</span>);
+  WiFi.<span class="fn">begin</span>(ssid, password);
+  pinMode(SENSOR_PIR, INPUT);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(LED_STATUS, OUTPUT);
+  
+  <span class="kw">while</span> (WiFi.status() != WL_CONNECTED) {
+    delay(<span class="num">500</span>);
+    Serial.<span class="fn">print</span>(<span class="str">"."</span>);
+  }
+  
+  client.<span class="fn">setServer</span>(mqtt_server, <span class="num">1883</span>);
+  Serial.<span class="fn">println</span>(<span class="str">"VIGIA System Online"</span>);
+  digitalWrite(LED_STATUS, HIGH);
+}
+
+<span class="type">float</span> <span class="fn">getDistance</span>() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(<span class="num">2</span>);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(<span class="num">10</span>);
+  digitalWrite(TRIG_PIN, LOW);
+  <span class="kw">long</span> duration = pulseIn(ECHO_PIN, HIGH);
+  <span class="kw">return</span> duration * <span class="num">0.034</span> / <span class="num">2</span>;
+}
+
+<span class="type">void</span> <span class="fn">loop</span>() {
+  <span class="kw">int</span> pirVal = digitalRead(SENSOR_PIR);
+  <span class="type">float</span> dist = <span class="fn">getDistance</span>();
+  
+  <span class="kw">if</span> (pirVal == HIGH || dist &lt; <span class="num">50</span>) {
+    StaticJsonDocument&lt;<span class="num">200</span>&gt; doc;
+    doc[<span class="str">"pir"</span>]       = pirVal;
+    doc[<span class="str">"distancia"</span>] = dist;
+    doc[<span class="str">"alerta"</span>]    = <span class="kw">true</span>;
+    doc[<span class="str">"timestamp"</span>] = millis();
+    
+    <span class="type">char</span> payload[<span class="num">200</span>];
+    serializeJson(doc, payload);
+    client.<span class="fn">publish</span>(<span class="str">"vigia/alertas"</span>, payload);
+    Serial.<span class="fn">println</span>(<span class="str">"[VIGIA] Intrusion Detected!"</span>);
+  }
+  
+  delay(<span class="num">100</span>);
+}</pre>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="stat-card">
+                    <div class="stat-icon">⚡</div>
+                    <div class="stat-value">100ms</div>
+                    <div class="stat-label">Latencia de Respuesta</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📡</div>
+                    <div class="stat-value">MQTT</div>
+                    <div class="stat-label">Protocolo de Comunicación</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🔒</div>
+                    <div class="stat-value">TLS</div>
+                    <div class="stat-label">Seguridad de Datos</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: BASE DE DATOS -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-basedatos">
+            <div class="page-header">
+                <div class="eyebrow">Persistencia</div>
+                <h1>Base de Datos</h1>
+                <p>VIGIA utiliza una arquitectura de persistencia robusta para garantizar que cada evento sea registrado y analizable.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div class="section-title">Registros en Tiempo Real</div>
+                <div class="section-subtitle">Últimas detecciones del sistema VIGIA</div>
+                <div style="overflow-x:auto;margin-top:16px;">
+                    <table class="db-table">
+                        <thead>
+                            <tr>
+                                <th>ID Registro</th>
+                                <th>Timestamp</th>
+                                <th>Estado Sensor</th>
+                                <th>Ubicación</th>
+                                <th>Distancia</th>
+                                <th>Alerta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>VG-001</td>
+                                <td>2026-03-06T15:00:00</td>
+                                <td>ACTIVO</td>
+                                <td>Zona_Norte</td>
+                                <td>42 cm</td>
+                                <td><span class="db-badge alert">ALERTA</span></td>
+                            </tr>
+                            <tr>
+                                <td>VG-002</td>
+                                <td>2026-03-06T15:01:23</td>
+                                <td>ACTIVO</td>
+                                <td>Zona_Sur</td>
+                                <td>180 cm</td>
+                                <td><span class="db-badge active">Normal</span></td>
+                            </tr>
+                            <tr>
+                                <td>VG-003</td>
+                                <td>2026-03-06T15:03:45</td>
+                                <td>ACTIVO</td>
+                                <td>Zona_Este</td>
+                                <td>35 cm</td>
+                                <td><span class="db-badge alert">ALERTA</span></td>
+                            </tr>
+                            <tr>
+                                <td>VG-004</td>
+                                <td>2026-03-06T15:05:12</td>
+                                <td>ACTIVO</td>
+                                <td>Zona_Norte</td>
+                                <td>220 cm</td>
+                                <td><span class="db-badge active">Normal</span></td>
+                            </tr>
+                            <tr>
+                                <td>VG-005</td>
+                                <td>2026-03-06T15:08:30</td>
+                                <td>ACTIVO</td>
+                                <td>Zona_Oeste</td>
+                                <td>28 cm</td>
+                                <td><span class="db-badge alert">ALERTA</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="section-title">Estructura JSON</div>
+                    <div class="section-subtitle">Esquema de datos VIGIA</div>
+                    <div class="code-block" style="margin-top:16px;">
+                        <pre><span class="cmt">// Registro de evento VIGIA</span>
+{
+  <span class="str">"id_registro"</span>:  <span class="str">"VG-001"</span>,
+  <span class="str">"timestamp"</span>:    <span class="str">"2026-03-06T15:00:00"</span>,
+  <span class="str">"estado_sensor"</span>: <span class="str">"ACTIVO"</span>,
+  <span class="str">"ubicacion"</span>:    <span class="str">"Zona_Norte"</span>,
+  <span class="str">"pir_value"</span>:    <span class="num">1</span>,
+  <span class="str">"distancia_cm"</span>: <span class="num">42.3</span>,
+  <span class="str">"alerta"</span>:       <span class="kw">true</span>,
+  <span class="str">"confianza_ia"</span>: <span class="num">0.94</span>
+}</pre>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="section-title">Estadísticas de la BD</div>
+                    <div class="section-subtitle">Métricas del sistema</div>
+                    <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px;">
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Registros Totales</span><span>1,248</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:75%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Alertas Generadas</span><span>89</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:30%;background:linear-gradient(90deg,var(--danger),#ff8a80);"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Precisión del Sistema</span><span>97.2%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:97%;background:linear-gradient(90deg,var(--success),#69f0ae);"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Uso de Almacenamiento</span><span>23%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:23%;"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: GRAFICOS -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-graficos">
+            <div class="page-header">
+                <div class="eyebrow">Analytics</div>
+                <h1>Análisis de Datos</h1>
+                <p>Visualización analítica interactiva de los flujos de datos y detecciones del sistema VIGIA en tiempo real.</p>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:28px;">
+                <div class="glass-card">
+                    <div class="chart-title">Detecciones por Hora</div>
+                    <div class="chart-subtitle">Actividad del sensor PIR en las últimas 12 horas</div>
+                    <div class="chart-container">
+                        <canvas id="chartDetecciones"></canvas>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="chart-title">Distancias Registradas</div>
+                    <div class="chart-subtitle">Lecturas del sensor ultrasonido (cm)</div>
+                    <div class="chart-container">
+                        <canvas id="chartDistancias"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="chart-title">Distribución de Alertas por Zona</div>
+                    <div class="chart-subtitle">Porcentaje de detecciones por área</div>
+                    <div class="chart-container" style="height:250px;">
+                        <canvas id="chartZonas"></canvas>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="chart-title">Estado del Sistema &mdash; 7 días</div>
+                    <div class="chart-subtitle">Uptime y alertas semanales</div>
+                    <div class="chart-container" style="height:250px;">
+                        <canvas id="chartSemanal"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: SERVIDOR LAN -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-servidorlan">
+            <div class="page-header">
+                <div class="eyebrow">Red Local</div>
+                <h1>Servidor LAN</h1>
+                <p>Infraestructura interna para la monitorización y gestión de la red local del sistema VIGIA.</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="section-title">Topología de Red Local</div>
+                    <div class="section-subtitle">Arquitectura interna VIGIA</div>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:20px;">
+                        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;">
+                            <div class="network-node">
+                                <div class="node-icon">💻</div>
+                                <div class="node-name">ESP32</div>
+                                <div class="node-info">192.168.1.50</div>
+                            </div>
+                            <div class="network-arrow">&#8594;</div>
+                            <div class="network-node">
+                                <div class="node-icon">📶</div>
+                                <div class="node-name">Router WiFi</div>
+                                <div class="node-info">192.168.1.1</div>
+                            </div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;">
+                            <div class="network-node">
+                                <div class="node-icon">📶</div>
+                                <div class="node-name">Router WiFi</div>
+                                <div class="node-info">Gateway</div>
+                            </div>
+                            <div class="network-arrow">&#8594;</div>
+                            <div class="network-node">
+                                <div class="node-icon">🖥️</div>
+                                <div class="node-name">Servidor Local</div>
+                                <div class="node-info">192.168.1.100</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                        <span class="tech-badge">MQTT Broker</span>
+                        <span class="tech-badge">Node-RED</span>
+                        <span class="tech-badge">InfluxDB</span>
+                        <span class="tech-badge">Grafana</span>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="section-title">Estado del Servidor</div>
+                    <div class="section-subtitle">Métricas en tiempo real</div>
+                    <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px;">
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>CPU del Servidor</span><span>34%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:34%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Memoria RAM</span><span>58%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:58%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Ancho de Banda LAN</span><span>12%</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:12%;"></div></div>
+                        </div>
+                        <div class="progress-bar-wrap">
+                            <div class="progress-label"><span>Latencia MQTT</span><span>8ms</span></div>
+                            <div class="progress-track"><div class="progress-fill" style="width:8%;background:linear-gradient(90deg,var(--success),#69f0ae);"></div></div>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                        <div class="stat-card" style="flex:1;min-width:100px;padding:16px;">
+                            <div class="stat-value" style="font-size:1.5rem;">99.9%</div>
+                            <div class="stat-label">Uptime</div>
+                        </div>
+                        <div class="stat-card" style="flex:1;min-width:100px;padding:16px;">
+                            <div class="stat-value" style="font-size:1.5rem;">8ms</div>
+                            <div class="stat-label">Latencia</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: SERVIDOR WAN -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-servidorwan">
+            <div class="page-header">
+                <div class="eyebrow">Nube Global</div>
+                <h1>Servidor WAN</h1>
+                <p>Monitoreo global escalable. Accede a VIGIA desde cualquier parte del mundo a través de nuestra infraestructura en la nube.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;text-align:center;padding:60px 40px;">
+                <div style="display:inline-flex;align-items:center;gap:10px;padding:10px 24px;background:linear-gradient(135deg,rgba(0,210,255,0.15),rgba(58,123,213,0.15));border:1px solid var(--border-accent);border-radius:50px;margin-bottom:32px;">
+                    <span style="font-size:1.2rem;">☁️</span>
+                    <span style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--accent);font-size:1.1rem;">VIGIA Cloud Connect</span>
+                </div>
+                <p style="color:var(--text-secondary);font-size:1.1rem;max-width:600px;margin:0 auto 32px;line-height:1.8;">
+                    Utilizando protocolos seguros <strong style="color:var(--accent);">HTTPS/MQTT</strong>, el servidor WAN garantiza que la seguridad de tu entorno esté siempre a tu alcance, sin importar la distancia.
+                </p>
+                <div class="grid-3" style="max-width:700px;margin:0 auto;">
+                    <div class="stat-card">
+                        <div class="stat-icon">🔒</div>
+                        <div class="stat-value" style="font-size:1.4rem;">TLS 1.3</div>
+                        <div class="stat-label">Encriptación</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🌍</div>
+                        <div class="stat-value" style="font-size:1.4rem;">Global</div>
+                        <div class="stat-label">Cobertura</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⚡</div>
+                        <div class="stat-value" style="font-size:1.4rem;">&lt;50ms</div>
+                        <div class="stat-label">Latencia WAN</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="section-title">Arquitectura Cloud VIGIA</div>
+                <div class="section-subtitle">Flujo de datos desde el dispositivo hasta la nube</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;align-items:center;margin-top:24px;">
+                    <div class="network-node">
+                        <div class="node-icon">💻</div>
+                        <div class="node-name">ESP32</div>
+                        <div class="node-info">Dispositivo</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">🏠</div>
+                        <div class="node-name">LAN Server</div>
+                        <div class="node-info">Local</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">🔒</div>
+                        <div class="node-name">VPN Tunnel</div>
+                        <div class="node-info">Seguro</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">☁️</div>
+                        <div class="node-name">Cloud WAN</div>
+                        <div class="node-info">Global</div>
+                    </div>
+                    <div class="network-arrow">&#8594;</div>
+                    <div class="network-node">
+                        <div class="node-icon">📱</div>
+                        <div class="node-name">Dashboard</div>
+                        <div class="node-info">Anywhere</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: PROTOTIPO 3D -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-prototipo3d">
+            <div class="page-header">
+                <div class="eyebrow">Diseño</div>
+                <h1>Prototipo 3D</h1>
+                <p>Diseño volumétrico del sistema VIGIA, optimizado para fabricación digital y ensamble modular de componentes electrónicos.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div style="width:100%;height:400px;background:linear-gradient(135deg,#0a1628,#0d1f3c,#0a1628);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;border:2px dashed var(--border-accent);position:relative;overflow:hidden;">
+                    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(0,210,255,0.08) 0%,transparent 70%);"></div>
+                    <div style="text-align:center;position:relative;z-index:1;">
+                        <div style="font-size:5rem;margin-bottom:16px;animation:float 3s ease-in-out infinite;">📦</div>
+                        <div style="font-family:'Outfit',sans-serif;font-size:1.5rem;font-weight:700;color:var(--accent);margin-bottom:8px;">Vista Previa 3D Interactiva</div>
+                        <div style="font-size:0.9rem;color:var(--text-muted);">Modelo CAD del dispositivo VIGIA</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="section-title">Especificaciones de Diseño</div>
+                    <div class="section-subtitle">Dimensiones y materiales</div>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px;">
+                        <div style="display:flex;justify-content:space-between;padding:12px 16px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Dimensiones</span>
+                            <span style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:0.875rem;">120 x 80 x 45 mm</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:12px 16px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Material</span>
+                            <span style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:0.875rem;">PLA / ABS</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:12px 16px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Software CAD</span>
+                            <span style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:0.875rem;">Fusion 360</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:12px 16px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Impresión 3D</span>
+                            <span style="color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:0.875rem;">FDM 0.2mm</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="section-title">Componentes del Ensamble</div>
+                    <div class="section-subtitle">Partes del dispositivo físico</div>
+                    <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px;">
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="font-size:1.2rem;">💻</span>
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Placa ESP32-WROOM-32</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="font-size:1.2rem;">📡</span>
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Sensor PIR HC-SR501</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="font-size:1.2rem;">📏</span>
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Sensor Ultrasonido HC-SR04</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="font-size:1.2rem;">📷</span>
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Módulo Cámara OV2640</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid var(--border);">
+                            <span style="font-size:1.2rem;">🔋</span>
+                            <span style="color:var(--text-secondary);font-size:0.875rem;">Batería LiPo 3.7V 2000mAh</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: PROTOTIPO REAL -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-prototiporeal">
+            <div class="page-header">
+                <div class="eyebrow">Implementación Física</div>
+                <h1>Prototipo Real</h1>
+                <p>Implementación física del sistema VIGIA en condiciones operativas reales, demostrando la integración entre hardware y red.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div style="width:100%;height:400px;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;border:1px solid var(--border);position:relative;overflow:hidden;">
+                    <div style="position:absolute;inset:0;background:radial-gradient(circle at 30% 50%,rgba(58,123,213,0.1) 0%,transparent 60%);"></div>
+                    <div style="text-align:center;position:relative;z-index:1;">
+                        <div style="font-size:5rem;margin-bottom:16px;">🛠️</div>
+                        <div style="font-family:'Outfit',sans-serif;font-size:1.5rem;font-weight:700;color:var(--text-primary);margin-bottom:8px;">Fotografía del Dispositivo Físico</div>
+                        <div style="font-size:0.9rem;color:var(--text-muted);">Prototipo ensamblado y funcional</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="section-title">Proceso de Ensamble</div>
+                <div class="section-subtitle">Etapas de construcción del prototipo</div>
+                <div class="timeline" style="margin-top:24px;">
+                    <div class="timeline-item">
+                        <div class="timeline-date">Fase 01</div>
+                        <h4>Diseño del PCB y Esquemático</h4>
+                        <p>Diseño del circuito impreso con KiCad, definición de pines del ESP32 y conexiones de sensores.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Fase 02</div>
+                        <h4>Impresión 3D del Enclosure</h4>
+                        <p>Fabricación de la carcasa protectora mediante impresión FDM con PLA negro, tolerancias de 0.2mm.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Fase 03</div>
+                        <h4>Soldadura y Ensamble Electrónico</h4>
+                        <p>Soldadura de componentes SMD y THT, conexión de sensores y módulo de alimentación.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Fase 04</div>
+                        <h4>Flasheo del Firmware VIGIA</h4>
+                        <p>Carga del firmware optimizado vía USB-UART (COM9), configuración de credenciales WiFi y MQTT.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Fase 05</div>
+                        <h4>Pruebas de Integración</h4>
+                        <p>Validación del sistema completo: sensores, comunicación WiFi, base de datos y Digital Twin.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: DIGITAL TWIN -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-digitaltwin">
+            <div class="page-header">
+                <div class="eyebrow">Mirror Worlds</div>
+                <h1>Digital Twin</h1>
+                <p>La convergencia perfecta entre el mundo físico y el digital. Un espejo que late al mismo ritmo que su contraparte real.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <img src="imagenes/digital_twin.png" alt="Digital Twin VIGIA" style="width:100%;height:350px;object-fit:cover;border-radius:var(--radius-md);margin-bottom:32px;border:1px solid var(--border);">
+                <div class="grid-2">
+                    <div>
+                        <h2 style="font-family:'Outfit',sans-serif;font-size:1.8rem;font-weight:700;color:var(--accent);margin-bottom:16px;">Mirror Worlds: The Echo of Existence</h2>
+                        <p style="color:var(--text-secondary);line-height:1.8;margin-bottom:16px;">Un Gemelo Digital es mucho más que una simple simulación. Representa la convergencia perfecta entre el mundo físico y el digital, un espejo que late al mismo ritmo que su contraparte real.</p>
+                        <p style="color:var(--text-secondary);line-height:1.8;">Al capturar datos en tiempo real a través de sensores, permitimos que objetos, sistemas y procesos cobren vida en el espacio virtual con una precisión asombrosa.</p>
+                    </div>
+                    <div>
+                        <div style="display:flex;flex-direction:column;gap:16px;">
+                            <div style="padding:20px;background:rgba(0,210,255,0.05);border:1px solid var(--border-accent);border-radius:var(--radius-sm);">
+                                <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Predecir</h4>
+                                <p style="font-size:0.875rem;color:var(--text-secondary);">Anticipar eventos antes de que ocurran mediante análisis de patrones de datos históricos.</p>
+                            </div>
+                            <div style="padding:20px;background:rgba(0,210,255,0.05);border:1px solid var(--border-accent);border-radius:var(--radius-sm);">
+                                <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Optimizar</h4>
+                                <p style="font-size:0.875rem;color:var(--text-secondary);">Mejorar cada proceso mediante la retroalimentación continua del Gemelo Digital.</p>
+                            </div>
+                            <div style="padding:20px;background:rgba(0,210,255,0.05);border:1px solid var(--border-accent);border-radius:var(--radius-sm);">
+                                <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Proteger</h4>
+                                <p style="font-size:0.875rem;color:var(--text-secondary);">El fin último de VIGIA: la seguridad total del entorno mediante vigilancia inteligente.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: PROYECTO / VISION -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-proyecto">
+            <div class="page-header">
+                <div class="eyebrow">Artificial Intelligence</div>
+                <h1>Visión del Proyecto</h1>
+                <p>VIGIA nace de una necesidad fundamental: la vigilancia proactiva y el cuidado inteligente.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <img src="imagenes/ai.png" alt="IA VIGIA" style="width:100%;height:350px;object-fit:cover;border-radius:var(--radius-md);margin-bottom:32px;border:1px solid var(--border);">
+                <h2 style="font-family:'Outfit',sans-serif;font-size:2rem;font-weight:700;color:var(--accent);margin-bottom:24px;">The Dawn of Synthetic Intellect</h2>
+                <p style="color:var(--text-secondary);line-height:1.9;font-size:1.1rem;margin-bottom:20px;">El proyecto VIGIA nace de una necesidad fundamental: la vigilancia proactiva y el cuidado inteligente. No es solo un sistema de seguridad, es una arquitectura de datos diseñada para razonar, aprender y proteger. A través de la Inteligencia Artificial, VIGIA es capaz de interpretar los pulsos analógicos de sus sensores para tomar decisiones lógicas en milisegundos.</p>
+                <p style="color:var(--text-secondary);line-height:1.9;font-size:1.1rem;margin-bottom:40px;">Nuestra visión es la integración total entre el dispositivo físico y la simulación digital. Al esculpir este futuro, buscamos que la tecnología se vuelva invisible pero omnipresente, proporcionando una tranquilidad basada en la precisión matemática y la visión computacional avanzada.</p>
+
+                <div class="grid-3">
+                    <div style="padding:28px;background:rgba(0,210,255,0.04);border:1px solid var(--border-accent);border-radius:var(--radius-md);text-align:center;">
+                        <div style="font-size:2.5rem;margin-bottom:12px;">🔮</div>
+                        <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:10px;font-size:1.1rem;">Predecir</h4>
+                        <p style="font-size:0.875rem;color:var(--text-secondary);">Anticipar eventos antes de que ocurran mediante patrones de datos y modelos predictivos de IA.</p>
+                    </div>
+                    <div style="padding:28px;background:rgba(0,210,255,0.04);border:1px solid var(--border-accent);border-radius:var(--radius-md);text-align:center;">
+                        <div style="font-size:2.5rem;margin-bottom:12px;">⚙️</div>
+                        <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:10px;font-size:1.1rem;">Optimizar</h4>
+                        <p style="font-size:0.875rem;color:var(--text-secondary);">Mejorar cada proceso mediante la retroalimentación continua del Digital Twin y análisis de datos.</p>
+                    </div>
+                    <div style="padding:28px;background:rgba(0,210,255,0.04);border:1px solid var(--border-accent);border-radius:var(--radius-md);text-align:center;">
+                        <div style="font-size:2.5rem;margin-bottom:12px;">🛡️</div>
+                        <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:10px;font-size:1.1rem;">Proteger</h4>
+                        <p style="font-size:0.875rem;color:var(--text-secondary);">El fin último de VIGIA: la seguridad total del entorno mediante vigilancia inteligente 24/7.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: LOGO -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-logo">
+            <div class="page-header">
+                <div class="eyebrow">Identidad Visual</div>
+                <h1>Logo VIGIA</h1>
+                <p>Representación visual de la vigilancia inteligente y el cuidado moderno. Símbolo de precisión y confianza.</p>
+            </div>
+
+            <div class="grid-2">
+                <div class="glass-card">
+                    <div class="logo-showcase">
+                        <img src="imagenes/miau logo.png" alt="Logo VIGIA">
+                    </div>
+                </div>
+                <div class="glass-card">
+                    <div class="section-title">Filosofía del Logo</div>
+                    <div class="section-subtitle">Significado y aplicación</div>
+                    <div style="display:flex;flex-direction:column;gap:16px;margin-top:16px;">
+                        <div style="padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Vigilancia</h4>
+                            <p style="font-size:0.875rem;color:var(--text-secondary);">El diseño evoca la idea de un ojo siempre atento, representando la vigilancia constante y proactiva del sistema.</p>
+                        </div>
+                        <div style="padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Tecnología</h4>
+                            <p style="font-size:0.875rem;color:var(--text-secondary);">Las líneas limpias y modernas reflejan la precisión tecnológica y la sofisticación del sistema IoT.</p>
+                        </div>
+                        <div style="padding:16px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid var(--border);">
+                            <h4 style="font-family:'Outfit',sans-serif;color:var(--accent);margin-bottom:8px;">Confianza</h4>
+                            <p style="font-size:0.875rem;color:var(--text-secondary);">La paleta de colores transmite confianza, seguridad y modernidad, valores fundamentales del proyecto.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: LEMA -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-lema">
+            <div class="page-header">
+                <div class="eyebrow">Filosofía</div>
+                <h1>Lema VIGIA</h1>
+                <p>La filosofía que guía cada línea de código, cada conexión y cada decisión del sistema.</p>
+            </div>
+
+            <div class="glass-card" style="text-align:center;padding:80px 60px;margin-bottom:28px;background:radial-gradient(circle at center,rgba(0,210,255,0.06) 0%,transparent 70%);">
+                <div style="font-size:3rem;margin-bottom:24px;">💬</div>
+                <blockquote style="font-family:'Outfit',sans-serif;font-size:clamp(1.8rem,4vw,3rem);font-weight:900;background:linear-gradient(135deg,#ffffff,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.3;margin-bottom:24px;">
+                    "Siempre atentos,<br>siempre cuidando"
+                </blockquote>
+                <p style="color:var(--text-muted);font-size:1rem;letter-spacing:3px;text-transform:uppercase;font-weight:600;">— VIGIA IoT Intelligence</p>
+            </div>
+
+            <div class="grid-3">
+                <div class="glass-card" style="text-align:center;">
+                    <div style="font-size:2.5rem;margin-bottom:16px;">👁️</div>
+                    <h3 style="font-family:'Outfit',sans-serif;color:var(--text-primary);margin-bottom:10px;">Siempre Atentos</h3>
+                    <p style="font-size:0.875rem;color:var(--text-secondary);">Monitoreo continuo 24/7 sin interrupciones. El sistema nunca duerme.</p>
+                </div>
+                <div class="glass-card" style="text-align:center;">
+                    <div style="font-size:2.5rem;margin-bottom:16px;">🛡️</div>
+                    <h3 style="font-family:'Outfit',sans-serif;color:var(--text-primary);margin-bottom:10px;">Siempre Cuidando</h3>
+                    <p style="font-size:0.875rem;color:var(--text-secondary);">Protección proactiva del entorno mediante inteligencia artificial y datos en tiempo real.</p>
+                </div>
+                <div class="glass-card" style="text-align:center;">
+                    <div style="font-size:2.5rem;margin-bottom:16px;">🔮</div>
+                    <h3 style="font-family:'Outfit',sans-serif;color:var(--text-primary);margin-bottom:10px;">Siempre Evolucionando</h3>
+                    <p style="font-size:0.875rem;color:var(--text-secondary);">El sistema aprende y mejora continuamente con cada dato recopilado.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: COLORES -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-colores">
+            <div class="page-header">
+                <div class="eyebrow">Branding</div>
+                <h1>Paleta de Colores</h1>
+                <p>Psicología del color y branding corporativo de VIGIA. Cada color comunica un valor fundamental del sistema.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div class="section-title">Colores Primarios</div>
+                <div class="section-subtitle">Identidad visual del sistema VIGIA</div>
+                <div class="grid-3" style="margin-top:24px;">
+                    <div>
+                        <div class="color-swatch" style="background:#FFD700;">
+                            <span class="color-label">#FFD700</span>
+                        </div>
+                        <div style="padding:16px 0;">
+                            <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:6px;">Amarillo VIGIA</div>
+                            <div style="font-size:0.875rem;color:var(--text-secondary);">Energía, alerta y visibilidad. Representa la vigilancia activa y la atención constante del sistema.</div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="color-swatch" style="background:#FFFFFF;">
+                            <span class="color-label" style="color:#333;">#FFFFFF</span>
+                        </div>
+                        <div style="padding:16px 0;">
+                            <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:6px;">Blanco Puro</div>
+                            <div style="font-size:0.875rem;color:var(--text-secondary);">Claridad, transparencia y confianza. Representa la pureza de los datos y la precisión del sistema.</div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="color-swatch" style="background:linear-gradient(135deg,#00d2ff,#3a7bd5);">
+                            <span class="color-label">#00D2FF</span>
+                        </div>
+                        <div style="padding:16px 0;">
+                            <div style="font-family:'Outfit',sans-serif;font-weight:700;color:var(--text-primary);margin-bottom:6px;">Azul Tecnológico</div>
+                            <div style="font-size:0.875rem;color:var(--text-secondary);">Innovación, tecnología y conectividad. El color de la interfaz digital de VIGIA.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="section-title">Colores de Estado del
+ Sistema</div>
+                <div class="section-subtitle">Colores semánticos para indicadores de estado</div>
+                <div class="grid-auto" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:24px;">
+                    <div style="text-align:center;padding:20px;background:rgba(0,230,118,0.06);border:1px solid rgba(0,230,118,0.2);border-radius:var(--radius-md);">
+                        <div style="width:40px;height:40px;background:#00e676;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 16px rgba(0,230,118,0.4);"></div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#00e676;margin-bottom:4px;">#00E676</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">Sistema Normal</div>
+                    </div>
+                    <div style="text-align:center;padding:20px;background:rgba(255,202,40,0.06);border:1px solid rgba(255,202,40,0.2);border-radius:var(--radius-md);">
+                        <div style="width:40px;height:40px;background:#ffca28;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 16px rgba(255,202,40,0.4);"></div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#ffca28;margin-bottom:4px;">#FFCA28</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">Advertencia</div>
+                    </div>
+                    <div style="text-align:center;padding:20px;background:rgba(255,82,82,0.06);border:1px solid rgba(255,82,82,0.2);border-radius:var(--radius-md);">
+                        <div style="width:40px;height:40px;background:#ff5252;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 16px rgba(255,82,82,0.4);"></div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#ff5252;margin-bottom:4px;">#FF5252</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">Alerta Crítica</div>
+                    </div>
+                    <div style="text-align:center;padding:20px;background:rgba(0,210,255,0.06);border:1px solid rgba(0,210,255,0.2);border-radius:var(--radius-md);">
+                        <div style="width:40px;height:40px;background:#00d2ff;border-radius:50%;margin:0 auto 12px;box-shadow:0 0 16px rgba(0,210,255,0.4);"></div>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:#00d2ff;margin-bottom:4px;">#00D2FF</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">Información</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: AUTORES -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-autores">
+            <div class="page-header">
+                <div class="eyebrow">Equipo</div>
+                <h1>Autores del Proyecto</h1>
+                <p>El equipo visionario detrás de VIGIA. Ingenieros apasionados por la tecnología, la innovación y el impacto positivo.</p>
+            </div>
+
+            <div class="grid-3">
+                <div class="author-card">
+                    <img src="imagenes/samuel.jpeg" alt="Samuel Marroquín" class="author-avatar">
+                    <div class="author-name">Samuel Marroquín Vásquez</div>
+                    <div class="author-role">Participante del Proyecto</div>
+                    <p class="author-desc">Desarrollador enfocado en la arquitectura técnica y visión estratégica del sistema VIGIA. Especialista en firmware ESP32 y comunicaciones IoT.</p>
+                </div>
+                <div class="author-card">
+                    <img src="imagenes/joselyn.jpeg" alt="Joselyn Vásquez" class="author-avatar">
+                    <div class="author-name">Joselyn Vásquez Betancur</div>
+                    <div class="author-role">Participante del Proyecto</div>
+                    <p class="author-desc">Desarrolladora experta en la implementación de hardware y diseño de interfaces colaborativas. Responsable del diseño UX/UI del sistema.</p>
+                </div>
+                <div class="author-card">
+                    <img src="imagenes/duban.jpg" alt="Duban Vargas" class="author-avatar">
+                    <div class="author-name">Duban Vargas</div>
+                    <div class="author-role">Participante del Proyecto</div>
+                    <p class="author-desc">Desarrollador enfocado en la integración de sistemas y gestión de datos en tiempo real. Especialista en bases de datos y Digital Twin.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- PAGE: EVIDENCIAS -->
+        <!-- ============================================================ -->
+        <section class="page" id="page-evidencias">
+            <div class="page-header">
+                <div class="eyebrow">Documentación</div>
+                <h1>Evidencias del Proyecto</h1>
+                <p>Registro documental y fotográfico de los hitos logrados durante el desarrollo del sistema VIGIA.</p>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:28px;">
+                <div class="section-title">Galería de Evidencias</div>
+                <div class="section-subtitle">Proceso de desarrollo y resultados</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-top:24px;">
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">📷</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Ensamble del Circuito</span>
+                    </div>
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">🔧</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Pruebas de Sensores</span>
+                    </div>
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">💻</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Programación ESP32</span>
+                    </div>
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">🖨️</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Impresión 3D</span>
+                    </div>
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">📊</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Dashboard en Vivo</span>
+                    </div>
+                    <div style="aspect-ratio:1;background:linear-gradient(135deg,#0a1628,#0d1f3c);border-radius:var(--radius-md);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:var(--transition);cursor:pointer;" onmouseover="this.style.borderColor='var(--border-accent)'" onmouseout="this.style.borderColor='var(--border)'">
+                        <span style="font-size:2.5rem;">🏆</span>
+                        <span style="font-size:0.8rem;color:var(--text-muted);">Prototipo Final</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <div class="section-title">Hitos del Proyecto</div>
+                <div class="section-subtitle">Logros técnicos alcanzados</div>
+                <div class="timeline" style="margin-top:24px;">
+                    <div class="timeline-item">
+                        <div class="timeline-date">Hito 01</div>
+                        <h4>Sistema IoT Funcional</h4>
+                        <p>Integración exitosa del ESP32 con sensores PIR y ultrasonido, transmisión de datos vía WiFi/MQTT.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Hito 02</div>
+                        <h4>Base de Datos Implementada</h4>
+                        <p>Sistema de persistencia de datos operativo con registro histórico de más de 1,000 eventos.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Hito 03</div>
+                        <h4>Digital Twin Activo</h4>
+                        <p>Gemelo digital sincronizado en tiempo real con el dispositivo físico, latencia menor a 100ms.</p>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-date">Hito 04</div>
+                        <h4>Servidor WAN Desplegado</h4>
+                        <p>Acceso remoto global al sistema VIGIA mediante infraestructura cloud segura con TLS 1.3.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div><!-- end main-content -->
+</div><!-- end app-layout -->
+
+<script>
+    // ===== NAVIGATION =====
+    function showPage(pageId, navItem) {
+        // Hide all pages
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        // Remove active from all nav items
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        // Show target page
+        const page = document.getElementById('page-' + pageId);
+        if (page) page.classList.add('active');
+        // Activate nav item
+        if (navItem) navItem.classList.add('active');
+        // Update topbar title
+        const titles = {
+            home: 'Inicio', contenidos: 'Contenidos', sensores: 'Sensores',
+            circuito: 'Circuito', esp32: 'Programa ESP32', basedatos: 'Base de Datos',
+            graficos: 'Gráficos', servidorlan: 'Servidor LAN', servidorwan: 'Servidor WAN',
+            prototipo3d: 'Prototipo 3D', prototiporeal: 'Prototipo Real',
+            digitaltwin: 'Digital Twin', proyecto: 'Visión del Proyecto',
+            logo: 'Logo', lema: 'Lema', colores: 'Colores',
+            autores: 'Autores', evidencias: 'Evidencias'
+        };
+        document.getElementById('topbarTitle').textContent = titles[pageId] || 'VIGIA';
+        // Close sidebar on mobile
+        if (window.innerWidth <= 768) closeSidebar();
+        // Initialize charts if graficos page
+        if (pageId === 'graficos') setTimeout(initCharts, 100);
+        // Animate progress bars
+        setTimeout(animateProgressBars, 200);
+        // Scroll to top
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ===== SIDEBAR TOGGLE =====
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('visible');
+    }
+
+    function closeSidebar() {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.remove('visible');
+    }
+
+    document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+
+    // ===== PROGRESS BARS ANIMATION =====
+    function animateProgressBars() {
+        document.querySelectorAll('.progress-fill').forEach(bar => {
+            const width = bar.style.width;
+            bar.style.width = '0%';
+            setTimeout(() => { bar.style.width = width; }, 50);
+        });
+    }
+
+    // ===== CHARTS =====
+    let chartsInitialized = false;
+
+    function initCharts() {
+        if (chartsInitialized) return;
+        chartsInitialized = true;
+
+        const chartDefaults = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: { color: '#a0aec0', font: { family: 'Inter', size: 12 } }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(5, 10, 20, 0.95)',
+                    borderColor: 'rgba(0, 210, 255, 0.3)',
+                    borderWidth: 1,
+                    titleColor: '#00d2ff',
+                    bodyColor: '#a0aec0',
+                    padding: 12,
+                    cornerRadius: 10
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#4a5568', font: { family: 'Inter', size: 11 } }
+                },
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.04)' },
+                    ticks: { color: '#4a5568', font: { family: 'Inter', size: 11 } }
+                }
+            }
+        };
+
+        // Chart 1: Detecciones por hora
+        const ctx1 = document.getElementById('chartDetecciones');
+        if (ctx1) {
+            new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['06:00','07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'],
+                    datasets: [{
+                        label: 'Detecciones PIR',
+                        data: [2, 5, 8, 12, 7, 4, 9, 15, 11, 6, 3, 8],
+                        backgroundColor: 'rgba(0, 210, 255, 0.2)',
+                        borderColor: '#00d2ff',
+                        borderWidth: 2,
+                        borderRadius: 6,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    ...chartDefaults,
+                    plugins: {
+                        ...chartDefaults.plugins,
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        // Chart 2: Distancias
+        const ctx2 = document.getElementById('chartDistancias');
+        if (ctx2) {
+            new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: ['00:00','02:00','04:00','06:00','08:00','10:00','12:00','14:00','16:00','17:00'],
+                    datasets: [{
+                        label: 'Distancia (cm)',
+                        data: [180, 220, 195, 42, 85, 160, 35, 200, 75, 42],
+                        borderColor: '#3a7bd5',
+                        backgroundColor: 'rgba(58, 123, 213, 0.1)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#3a7bd5',
+                        pointRadius: 5,
+                        pointHoverRadius: 8
+                    }, {
+                        label: 'Umbral de Alerta (50cm)',
+                        data: [50, 50, 50, 50, 50, 50, 50, 50, 50, 50],
+                        borderColor: 'rgba(255, 82, 82, 0.6)',
+                        borderWidth: 1.5,
+                        borderDash: [6, 4],
+                        fill: false,
+                        pointRadius: 0
+                    }]
+                },
+                options: chartDefaults
+            });
+        }
+
+        // Chart 3: Zonas (Doughnut)
+        const ctx3 = document.getElementById('chartZonas');
+        if (ctx3) {
+            new Chart(ctx3, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Zona Norte', 'Zona Sur', 'Zona Este', 'Zona Oeste'],
+                    datasets: [{
+                        data: [35, 25, 22, 18],
+                        backgroundColor: [
+                            'rgba(0, 210, 255, 0.8)',
+                            'rgba(58, 123, 213, 0.8)',
+                            'rgba(0, 230, 118, 0.8)',
+                            'rgba(255, 202, 40, 0.8)'
+                        ],
+                        borderColor: 'rgba(5, 10, 20, 0.8)',
+                        borderWidth: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#a0aec0', font: { family: 'Inter', size: 11 }, padding: 16 }
+                        },
+                        tooltip: chartDefaults.plugins.tooltip
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        // Chart 4: Semanal (Bar + Line)
+        const ctx4 = document.getElementById('chartSemanal');
+        if (ctx4) {
+            new Chart(ctx4, {
+                type: 'bar',
+                data: {
+                    labels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+                    datasets: [{
+                        label: 'Alertas',
+                        data: [12, 8, 15, 6, 18, 4, 9],
+                        backgroundColor: 'rgba(255, 82, 82, 0.3)',
+                        borderColor: '#ff5252',
+                        borderWidth: 2,
+                        borderRadius: 4,
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Uptime (%)',
+                        data: [100, 99.8, 100, 100, 99.5, 100, 100],
+                        type: 'line',
+                        borderColor: '#00e676',
+                        backgroundColor: 'rgba(0, 230, 118, 0.05)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#a0aec0', font: { family: 'Inter', size: 11 } }
+                        },
+                        tooltip: chartDefaults.plugins.tooltip
+                    },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4a5568' } },
+                        y: {
+                            type: 'linear', position: 'left',
+                            grid: { color: 'rgba(255,255,255,0.04)' },
+                            ticks: { color: '#4a5568' },
+                            title: { display: true, text: 'Alertas', color: '#ff5252', font: { size: 10 } }
+                        },
+                        y1: {
+                            type: 'linear', position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#4a5568' },
+                            min: 99, max: 100.5,
+                            title: { display: true, text: 'Uptime %', color: '#00e676', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // ===== INIT =====
+    document.addEventListener('DOMContentLoaded', function() {
+        animateProgressBars();
+        // Animate stat counters
+        document.querySelectorAll('.stat-value').forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(10px)';
+            setTimeout(() => {
+                el.style.transition = 'all 0.5s ease';
+                el.style.opacity = '1';
+                el.style.transform = 'translateY(0)';
+            }, Math.random() * 400 + 100);
+        });
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', function() {
+        if (window.innerWidth > 768) closeSidebar();
+    });
+</script>
+</body>
+</html>
